@@ -112,6 +112,18 @@ class _PlayerCardState extends State<PlayerCard> {
                   color: tokens.textMuted,
                 ),
               ),
+              if (player.lastError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  player.lastError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.redAccent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
 
               // Barra de progreso interactiva
