@@ -1,0 +1,56 @@
+name: kdev_music
+description: K-DEV Music — Reproductor multimedia multiplataforma (Android, iOS, Windows) con soporte universal de audio, video y descargas desde YouTube.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Motor universal de audio y video (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, MP4, MKV, WEBM, MOV, AVI)
+  media_kit: ^1.1.11
+  media_kit_video: ^1.2.5
+  media_kit_libs_video: ^1.0.5
+
+  # Selector nativo de archivos y almacenamiento local
+  file_picker: ^8.1.4
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  sqflite: ^2.4.1
+  sqflite_common_ffi: ^2.3.4
+  shared_preferences: ^2.3.3
+
+  # Red para el servicio local de descargas (yt-dlp + ffmpeg)
+  http: ^1.2.2
+
+  # Utilidades de UI
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.2
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/k_dev_music_icon.png"
+  adaptive_icon_background: "#0B0B0D"
+  adaptive_icon_foreground: "assets/images/k_dev_music_icon.png"
+  remove_alpha_ios: true
+  windows:
+    generate: true
+    image_path: "assets/images/k_dev_music_icon.png"
+    icon_size: 256
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/k_dev_music_icon.png
+    - assets/images/k_dev_music_logo_dark.jpg
+    - assets/audio/

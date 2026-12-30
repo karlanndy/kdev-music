@@ -1,0 +1,13 @@
+{
+  "name": "kdev-music-backend",
+  "version": "1.0.0",
+  "description": "Servicio local de descargas YouTube -> MP3/MP4 para K-DEV Music usando yt-dlp y ffmpeg",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.1"
+  }
+}

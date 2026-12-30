@@ -1,0 +1,139 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import '../models/media_item.dart';
+import '../models/playlist_model.dart';
+import 'database_service.dart';
+
+class LibraryController extends ChangeNotifier {
+  LibraryController._();
+  static final LibraryController instance = LibraryController._();
+
+  final _db = DatabaseService.instance;
+
+  List<MediaItem> _items = [];
+  List<PlaylistModel> _playlists = [];
+  bool _loading = false;
+
+  List<MediaItem> get items => List.unmodifiable(_items);
+  List<PlaylistModel> get playlists => List.unmodifiable(_playlists);
+  bool get loading => _loading;
+
+  List<MediaItem> get favorites =>
+      _items.where((e) => e.isFavorite).toList(growable: false);
+  List<MediaItem> get videos =>
+      _items.where((e) => e.isVideo).toList(growable: false);
+
+  Future<void> load() async {
+    _loading = true;
+    notifyListeners();
+    _items = await _db.getAllMedia();
+    _playlists = await _db.getPlaylists();
+    _loading = false;
+    notifyListeners();
+  }
+
+  Future<int> importFromDevice() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: allSupportedExtensions,
+    );
+    if (result == null || result.files.isEmpty) return 0;
+
+    var added = 0;
+    for (final file in result.files) {
+      final filePath = file.path;
+      if (filePath == null) continue;
+      final ext = p.extension(filePath).replaceFirst('.', '').toUpperCase();
+      final now = DateTime.now().millisecondsSinceEpoch + added;
+      final item = MediaItem(
+        id: 'media_$now',
+        title: p.basenameWithoutExtension(filePath),
+        path: filePath,
+        format: ext.isEmpty ? 'AUDIO' : ext,
+        isVideo: MediaItem.isVideoPath(filePath),
+        sourceLabel: 'En este dispositivo',
+        addedAtMs: now,
+      );
+      await _db.upsertMedia(item);
+      added++;
+    }
+    await load();
+    return added;
+  }
+
+  Future<MediaItem> addDownloadedMedia({
+    required String title,
+    required String path,
+    required String format,
+    required bool isVideo,
+    required String sourceLabel,
+    int durationMs = 0,
+    String? thumbnailUrl,
+    String? playlistId,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final item = MediaItem(
+      id: 'yt_$now',
+      title: title,
+      path: path,
+      format: format.toUpperCase(),
+      isVideo: isVideo,
+      sourceLabel: sourceLabel,
+      durationMs: durationMs,
+      addedAtMs: now,
+      thumbnailUrl: thumbnailUrl,
+    );
+    await _db.upsertMedia(item);
+    if (playlistId != null && playlistId.isNotEmpty) {
+      await _db.addMediaToPlaylist(playlistId, item.id);
+    }
+    await load();
+    return item;
+  }
+
+  Future<void> toggleFavorite(MediaItem item) async {
+    await _db.setFavorite(item.id, !item.isFavorite);
+    await load();
+  }
+
+  Future<void> deleteMedia(String id) async {
+    await _db.deleteMedia(id);
+    await load();
+  }
+
+  Future<PlaylistModel> createPlaylist(String name) async {
+    final pl = await _db.createPlaylist(name);
+    await load();
+    return pl;
+  }
+
+  Future<void> renamePlaylist(String id, String name) async {
+    await _db.renamePlaylist(id, name);
+    await load();
+  }
+
+  Future<void> deletePlaylist(String id) async {
+    await _db.deletePlaylist(id);
+    await load();
+  }
+
+  Future<void> addToPlaylist(String playlistId, String mediaId) async {
+    await _db.addMediaToPlaylist(playlistId, mediaId);
+    await load();
+  }
+
+  Future<void> removeFromPlaylist(String playlistId, String mediaId) async {
+    await _db.removeMediaFromPlaylist(playlistId, mediaId);
+    await load();
+  }
+
+  List<MediaItem> itemsForPlaylist(PlaylistModel playlist) {
+    final byId = {for (final item in _items) item.id: item};
+    return [
+      for (final id in playlist.itemIds)
+        if (byId.containsKey(id)) byId[id]!,
+    ];
+  }
+}
