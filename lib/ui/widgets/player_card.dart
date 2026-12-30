@@ -32,6 +32,8 @@ class _PlayerCardState extends State<PlayerCard> {
   Widget build(BuildContext context) {
     final player = PlayerService.instance;
     final tokens = KDevThemeTokens.of(context);
+    final screen = MediaQuery.sizeOf(context);
+    final isCompactPhone = screen.height < 700 || screen.width < 390;
 
     return AnimatedBuilder(
       animation: player,
@@ -45,22 +47,25 @@ class _PlayerCardState extends State<PlayerCard> {
             .clamp(0.0, maxMs);
 
         return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: tokens.surfaceDecoration(radius: 28),
+          padding: EdgeInsets.all(isCompactPhone ? 14 : 20),
+          decoration: tokens.surfaceDecoration(radius: isCompactPhone ? 24 : 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Área visual: Modo Audio (Vinilo) o Modo Video (Reproductor integrado)
               if (player.showVideoSurface)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(18),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
                     child: Video(controller: player.videoController),
                   ),
                 )
               else
-                VinylDiscWidget(isPlaying: player.isPlaying, size: 184),
+                VinylDiscWidget(
+                  isPlaying: player.isPlaying,
+                  size: isCompactPhone ? 142 : 184,
+                ),
 
               if (item != null && item.isVideo) ...[
                 const SizedBox(height: 10),

@@ -1,0 +1,39 @@
+workflows:
+  kdev-music-ios-se2022:
+    name: K-DEV Music iOS (iPhone SE 2022)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Generate iOS platform files
+        script: |
+          flutter create . --platforms=ios --org com.kdev.music --project-name kdev_music_ios
+      - name: Configure iOS Info.plist (Background Audio, Files, Local Network)
+        script: |
+          PLIST="ios/Runner/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'K-DEV Music iOS'" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'K-DEV Music iOS'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Permite conectar K-DEV Music iOS con tu servidor local de descargas en Wi-Fi.'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" || true
+      - name: Install Flutter packages & App Icons
+        script: |
+          flutter pub get
+          dart run flutter_launcher_icons
+      - name: Install CocoaPods
+        script: |
+          cd ios && pod install && cd ..
+      - name: Build unsigned IPA for Sideloadly / AltStore (iPhone SE 2022)
+        script: |
+          flutter build ios --release --no-codesign
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa && zip -r K-DEV_Music_iOS_SE2022.ipa Payload
+    artifacts:
+      - build/ios/ipa/K-DEV_Music_iOS_SE2022.ipa
