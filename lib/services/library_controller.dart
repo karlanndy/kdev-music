@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../models/media_item.dart';
 import '../models/playlist_model.dart';
 import 'database_service.dart';
@@ -42,18 +43,38 @@ class LibraryController extends ChangeNotifier {
     );
     if (result == null || result.files.isEmpty) return 0;
 
+    final docsDir = await getApplicationDocumentsDirectory();
+    final targetDir = Directory(p.join(docsDir.path, 'KDEV_Music'));
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
+    }
+
     var added = 0;
     for (final file in result.files) {
-      final filePath = file.path;
-      if (filePath == null) continue;
-      final ext = p.extension(filePath).replaceFirst('.', '').toUpperCase();
+      final sourcePath = file.path;
+      if (sourcePath == null) continue;
+      final sourceFile = File(sourcePath);
+      if (!await sourceFile.exists()) continue;
+
+      final ext = p.extension(sourcePath).replaceFirst('.', '').toUpperCase();
       final now = DateTime.now().millisecondsSinceEpoch + added;
+
+      // Copiar al almacenamiento permanente de la app (esencial en iOS donde FilePicker usa /tmp)
+      String finalPath = sourcePath;
+      try {
+        final safeName = '${now}_${p.basename(sourcePath)}';
+        final copied = await sourceFile.copy(p.join(targetDir.path, safeName));
+        finalPath = copied.path;
+      } catch (_) {
+        finalPath = sourcePath;
+      }
+
       final item = MediaItem(
         id: 'media_$now',
-        title: p.basenameWithoutExtension(filePath),
-        path: filePath,
+        title: p.basenameWithoutExtension(sourcePath),
+        path: finalPath,
         format: ext.isEmpty ? 'AUDIO' : ext,
-        isVideo: MediaItem.isVideoPath(filePath),
+        isVideo: MediaItem.isVideoPath(finalPath),
         sourceLabel: 'En este dispositivo',
         addedAtMs: now,
       );

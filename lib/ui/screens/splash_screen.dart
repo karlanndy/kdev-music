@@ -8,7 +8,8 @@ import '../../themes/theme_controller.dart';
 import 'home_screen.dart';
 
 /// Pantalla de carga cinemática (Splash Screen) en fondo negro obsidiana (#0B0B0D)
-/// con 4 fases de animación, sonido de inicio estéreo y precarga en segundo plano.
+/// con haces de luz volumétricos, destello anamórfico horizontal, anillos
+/// concéntricos luminosos, barra con punto de luz y precarga en segundo plano.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -49,22 +50,16 @@ class _SplashScreenState extends State<SplashScreen>
         assetUri = 'asset:///assets/audio/kdev_splash_chime.wav';
       }
       _chimePlayer = Player();
-      await _chimePlayer!.setVolume(72.0);
+      await _chimePlayer!.setVolume(70.0);
       await _chimePlayer!.open(Media(assetUri), play: true);
-    } catch (_) {
-      // Silencio seguro si el dispositivo no tiene salida de audio disponible.
-    }
+    } catch (_) {}
   }
 
   Future<void> _preloadAppResources() async {
     try {
       await ThemeController.instance.init();
-      if (mounted) setState(() => _statusText = 'Cargando biblioteca...');
       await LibraryController.instance.load();
-      if (mounted) setState(() => _statusText = 'Preparando reproductor...');
-    } catch (_) {
-      // Continúa hacia HomeScreen incluso si ocurre un error no crítico.
-    }
+    } catch (_) {}
   }
 
   Future<void> _runSequence() async {
@@ -76,9 +71,11 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted || _navigated) return;
     _navigated = true;
 
-    // Desvanecimiento suave del sonido antes de entrar al reproductor
+    // Liberar limpiamente el reproductor del chime antes de pasar al reproductor principal
     try {
-      await _chimePlayer?.setVolume(0);
+      await _chimePlayer?.stop();
+      await _chimePlayer?.dispose();
+      _chimePlayer = null;
     } catch (_) {}
 
     if (!mounted) return;
@@ -115,30 +112,29 @@ class _SplashScreenState extends State<SplashScreen>
         builder: (context, _) {
           final t = _controller.value;
 
-          // Fase 1: Aparición y escala suave (0.7 -> 1.0)
-          final appearT = Curves.easeOutCubic.transform((t / 0.35).clamp(0.0, 1.0));
-          final logoScale = 0.7 + 0.3 * appearT;
+          // Fase 1: Aparición y escala suave (0.76 -> 1.0)
+          final appearT = Curves.easeOutCubic.transform((t / 0.34).clamp(0.0, 1.0));
+          final logoScale = 0.76 + 0.24 * appearT;
           final logoOpacity = appearT;
 
-          // Fase 2: Barrido diagonal de luz metálica (Shimmer)
-          final shimmerT = ((t - 0.25) / 0.50).clamp(0.0, 1.0);
+          // Fase 2: Barrido diagonal metálico (Shimmer)
+          final shimmerT = ((t - 0.22) / 0.52).clamp(0.0, 1.0);
           final shimmerPos = -1.2 + shimmerT * 3.4;
 
           return Stack(
             fit: StackFit.expand,
             children: [
-              // Fondo negro obsidiana + anillos concéntricos iridiscentes y partículas
+              // Resplandor cinemático: haces diagonales, flare horizontal y anillos concéntricos
               CustomPaint(
-                painter: _SplashLightPainter(progress: t),
+                painter: _CinematicSplashGlowPainter(progress: t),
               ),
 
-              // Contenido central
               SafeArea(
                 child: Column(
                   children: [
                     const Spacer(flex: 3),
 
-                    // Logo central con escala + shimmer diagonal
+                    // Logo squircle central con resplandor y destellos en esquinas
                     Opacity(
                       opacity: logoOpacity,
                       child: Transform.scale(
@@ -146,39 +142,71 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _DiagonalShimmerMask(
-                              position: shimmerPos,
-                              active: t >= 0.22 && t <= 0.85,
-                              child: Container(
-                                width: 148,
-                                height: 148,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(34),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: _lavender.withValues(
-                                        alpha: 0.22 + 0.16 * math.sin(t * math.pi * 2),
-                                      ),
-                                      blurRadius: 36,
-                                      spreadRadius: 4,
+                            Stack(
+                              alignment: Alignment.center,
+                              clipBehavior: Clip.none,
+                              children: [
+                                _DiagonalShimmerMask(
+                                  position: shimmerPos,
+                                  active: t >= 0.20 && t <= 0.88,
+                                  child: Container(
+                                    width: 176,
+                                    height: 176,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(40),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: _lavender.withValues(
+                                            alpha: 0.35 +
+                                                0.18 * math.sin(t * math.pi * 2),
+                                          ),
+                                          blurRadius: 48,
+                                          spreadRadius: 6,
+                                        ),
+                                        BoxShadow(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.14,
+                                          ),
+                                          blurRadius: 22,
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(34),
-                                  child: Image.asset(
-                                    'assets/images/k_dev_music_icon.png',
-                                    fit: BoxFit.contain,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(40),
+                                      child: Image.asset(
+                                        'assets/images/k_dev_music_icon.png',
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                // Destellos estelares en esquinas superior izquierda e inferior derecha
+                                Positioned(
+                                  top: -8,
+                                  left: -6,
+                                  child: _CornerStarGlint(
+                                    size: 28,
+                                    pulse: 0.65 +
+                                        0.35 * math.sin(t * math.pi * 5),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: -8,
+                                  right: -6,
+                                  child: _CornerStarGlint(
+                                    size: 26,
+                                    pulse: 0.65 +
+                                        0.35 * math.cos(t * math.pi * 5 + 1.2),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 26),
 
-                            // Tipografía K-DEV MUSIC con barrido cromado
+                            // Tipografía K-DEV MUSIC metálica
                             _DiagonalShimmerMask(
                               position: shimmerPos,
-                              active: t >= 0.25 && t <= 0.90,
+                              active: t >= 0.24 && t <= 0.92,
                               child: Column(
                                 children: [
                                   ShaderMask(
@@ -193,17 +221,27 @@ class _SplashScreenState extends State<SplashScreen>
                                       ],
                                     ).createShader(bounds),
                                     child: const Text(
-                                      'K-DEV MUSIC',
+                                      'K-DEV',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 28,
+                                        fontSize: 36,
                                         fontWeight: FontWeight.w900,
-                                        letterSpacing: 3.4,
+                                        letterSpacing: 5.0,
+                                        height: 1.0,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 12),
-                                  // Fase 3: Mini ecualizador pulsante
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'M U S I C',
+                                    style: TextStyle(
+                                      color: _silver.withValues(alpha: 0.92),
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 6.0,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
                                   _PulsingAudioBars(progress: t),
                                 ],
                               ),
@@ -215,61 +253,73 @@ class _SplashScreenState extends State<SplashScreen>
 
                     const Spacer(flex: 3),
 
-                    // Fase 4: Barra de progreso iridiscente + Cargando... + K-DEV STUDIO
+                    // Barra de carga con borde fino, gradiente iridiscente y punto luminoso
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 48),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 320),
+                        constraints: const BoxConstraints(maxWidth: 280),
                         child: Column(
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: Container(
-                                height: 4,
-                                width: double.infinity,
-                                color: Colors.white.withValues(alpha: 0.10),
-                                alignment: Alignment.centerLeft,
-                                child: FractionallySizedBox(
-                                  widthFactor: t.clamp(0.02, 1.0),
-                                  child: Container(
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          _lavender,
-                                          _silver,
-                                          Color(0xFFA78BFA),
-                                        ],
-                                      ),
+                            _GlowingProgressBar(value: t.clamp(0.03, 1.0)),
+                            const SizedBox(height: 12),
+                            Text(
+                              _statusText,
+                              style: TextStyle(
+                                color: _silver.withValues(alpha: 0.72),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 1,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.transparent,
+                                        _silver.withValues(alpha: 0.45),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              '$_statusText ${(t * 100).round()}%',
-                              style: TextStyle(
-                                color: _silver.withValues(alpha: 0.72),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'K-DEV STUDIO',
-                              style: TextStyle(
-                                color: _lavender.withValues(alpha: 0.58),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 3.0,
-                              ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  child: Text(
+                                    '•  K-DEV STUDIO  •',
+                                    style: TextStyle(
+                                      color: _silver.withValues(alpha: 0.56),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 2.6,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  width: 34,
+                                  height: 1,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        _silver.withValues(alpha: 0.45),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 36),
+                    const SizedBox(height: 30),
                   ],
                 ),
               ),
@@ -279,6 +329,129 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
   }
+}
+
+class _GlowingProgressBar extends StatelessWidget {
+  const _GlowingProgressBar({required this.value});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final fillW = (w * value).clamp(8.0, w);
+        return SizedBox(
+          height: 14,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                height: 6,
+                width: w,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  color: Colors.white.withValues(alpha: 0.06),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.25),
+                    width: 0.9,
+                  ),
+                ),
+              ),
+              Container(
+                height: 6,
+                width: fillW,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF93C5FD),
+                      Color(0xFFE5E7EB),
+                      Color(0xFFC4B5FD),
+                    ],
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x99C4B5FD),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: (fillW - 6).clamp(0.0, w - 12),
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0xFFC4B5FD),
+                        blurRadius: 12,
+                        spreadRadius: 3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CornerStarGlint extends StatelessWidget {
+  const _CornerStarGlint({required this.size, required this.pulse});
+
+  final double size;
+  final double pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size(size, size),
+      painter: _StarGlintPainter(pulse: pulse),
+    );
+  }
+}
+
+class _StarGlintPainter extends CustomPainter {
+  const _StarGlintPainter({required this.pulse});
+
+  final double pulse;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width * 0.5 * pulse;
+    final glow = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          Colors.white.withValues(alpha: 0.92 * pulse),
+          const Color(0xFFC4B5FD).withValues(alpha: 0.45 * pulse),
+          Colors.transparent,
+        ],
+      ).createShader(Rect.fromCircle(center: c, radius: r));
+    canvas.drawCircle(c, r, glow);
+
+    final star = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r);
+    canvas.drawPath(star, Paint()..color = Colors.white.withValues(alpha: pulse));
+  }
+
+  @override
+  bool shouldRepaint(covariant _StarGlintPainter oldDelegate) =>
+      oldDelegate.pulse != pulse;
 }
 
 class _DiagonalShimmerMask extends StatelessWidget {
@@ -303,8 +476,8 @@ class _DiagonalShimmerMask extends StatelessWidget {
           end: Alignment(position + 0.55, 0.6),
           colors: const [
             Colors.transparent,
-            Color(0x70FFFFFF),
-            Color(0x90E5E7EB),
+            Color(0x75FFFFFF),
+            Color(0x95E5E7EB),
             Colors.transparent,
           ],
           stops: const [0.0, 0.45, 0.55, 1.0],
@@ -323,95 +496,185 @@ class _PulsingAudioBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const count = 9;
-    return SizedBox(
-      height: 22,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: List.generate(count, (i) {
-          final centerDist = (i - (count - 1) / 2).abs();
-          final wave = 0.35 +
-              0.65 *
-                  (0.5 + 0.5 * math.sin(progress * math.pi * 8 + i * 0.9));
-          final h = (20 - centerDist * 2.4) * wave;
-          return Container(
-            width: 3.2,
-            height: h.clamp(4.0, 20.0),
-            margin: const EdgeInsets.symmetric(horizontal: 2.2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFFE5E7EB), Color(0xFFC4B5FD)],
-              ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 36,
+          height: 1,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.transparent,
+                const Color(0xFFC4B5FD).withValues(alpha: 0.65),
+              ],
             ),
-          );
-        }),
-      ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          height: 22,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: List.generate(count, (i) {
+              final centerDist = (i - (count - 1) / 2).abs();
+              final wave = 0.38 +
+                  0.62 *
+                      (0.5 + 0.5 * math.sin(progress * math.pi * 8 + i * 0.9));
+              final h = (20 - centerDist * 2.5) * wave;
+              return Container(
+                width: 2.8,
+                height: h.clamp(4.0, 20.0),
+                margin: const EdgeInsets.symmetric(horizontal: 1.8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFE5E7EB), Color(0xFFC4B5FD)],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 36,
+          height: 1,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                const Color(0xFFC4B5FD).withValues(alpha: 0.65),
+                Colors.transparent,
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _SplashLightPainter extends CustomPainter {
-  const _SplashLightPainter({required this.progress});
+class _CinematicSplashGlowPainter extends CustomPainter {
+  const _CinematicSplashGlowPainter({required this.progress});
 
   final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height * 0.44);
-    final maxR = math.min(size.width, size.height) * 0.46;
+    final center = Offset(size.width / 2, size.height * 0.42);
+    final maxR = math.max(size.width, size.height) * 0.55;
+    final breath = 0.88 + 0.12 * math.sin(progress * math.pi * 3);
 
-    // Resplandor radial central sutil
-    final glowRect = Rect.fromCircle(center: center, radius: maxR * 1.1);
+    // 1. Resplandor radial profundo violeta/lavanda
     canvas.drawCircle(
       center,
-      maxR * 1.1,
+      maxR * 0.85,
       Paint()
         ..shader = RadialGradient(
           colors: [
-            const Color(0x36C4B5FD),
-            const Color(0x14C0C4CC),
-            Colors.transparent,
+            Color.fromRGBO(196, 181, 253, 0.34 * breath),
+            Color.fromRGBO(139, 92, 246, 0.16 * breath),
+            Color.fromRGBO(11, 11, 13, 0.0),
           ],
-        ).createShader(glowRect),
+          stops: const [0.0, 0.42, 1.0],
+        ).createShader(Rect.fromCircle(center: center, radius: maxR * 0.85)),
     );
 
-    // Fase 1: Anillos concéntricos expandiéndose en lavanda y plata
-    for (var i = 0; i < 4; i++) {
-      final ringT = ((progress * 1.4 - i * 0.22) % 1.0).clamp(0.0, 1.0);
-      final radius = 58 + ringT * maxR;
-      final alpha = (1.0 - ringT) * 0.32;
-      final color = i.isEven ? const Color(0xFFC4B5FD) : const Color(0xFFE5E7EB);
+    // 2. Haces de luz volumétricos diagonales (rayos desde el centro)
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    for (final angleDeg in const [-42.0, -18.0, 26.0, 52.0, 142.0, 165.0]) {
+      canvas.save();
+      canvas.rotate(angleDeg * math.pi / 180.0);
+      final beamRect = Rect.fromLTWH(0, -34, maxR * 0.9, 68);
+      final beamPaint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            const Color(0xFFC4B5FD).withValues(alpha: 0.14 * breath),
+            const Color(0xFFE5E7EB).withValues(alpha: 0.05 * breath),
+            Colors.transparent,
+          ],
+        ).createShader(beamRect);
+      canvas.drawRect(beamRect, beamPaint);
+      canvas.restore();
+    }
+    canvas.restore();
+
+    // 3. Destello anamórfico horizontal brillante detrás del ícono
+    final flareRect = Rect.fromCenter(
+      center: center,
+      width: size.width * 1.05,
+      height: 54,
+    );
+    canvas.drawOval(
+      flareRect,
+      Paint()
+        ..shader = RadialGradient(
+          radius: 0.55,
+          colors: [
+            Colors.white.withValues(alpha: 0.48 * breath),
+            const Color(0xFFC4B5FD).withValues(alpha: 0.28 * breath),
+            Colors.transparent,
+          ],
+        ).createShader(flareRect),
+    );
+    final thinFlare = Rect.fromCenter(
+      center: center,
+      width: size.width,
+      height: 4.5,
+    );
+    canvas.drawRect(
+      thinFlare,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.transparent,
+            const Color(0xFFC4B5FD).withValues(alpha: 0.55 * breath),
+            Colors.white.withValues(alpha: 0.85 * breath),
+            const Color(0xFFC4B5FD).withValues(alpha: 0.55 * breath),
+            Colors.transparent,
+          ],
+        ).createShader(thinFlare),
+    );
+
+    // 4. Anillos concéntricos luminosos (ondas de eco de luz alrededor del logo)
+    for (var i = 0; i < 6; i++) {
+      final baseR = 96.0 + i * 28.0 + (progress * 18.0 % 28.0);
+      final fade = (1.0 - (i / 6.0)).clamp(0.0, 1.0);
+      final ringColor = i.isEven ? const Color(0xFFC4B5FD) : const Color(0xFFE5E7EB);
       canvas.drawCircle(
         center,
-        radius,
+        baseR,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..color = color.withValues(alpha: alpha),
+          ..strokeWidth = i < 2 ? 2.2 : 1.2
+          ..color = ringColor.withValues(alpha: 0.34 * fade * breath),
       );
     }
 
-    // Fase 3: Partículas luminosas flotantes alrededor del logo
+    // 5. Partículas estelares flotantes
     final sparkPaint = Paint();
-    for (var i = 0; i < 18; i++) {
-      final angle = i * 2.39996 + progress * 1.6;
-      final dist = 74 + (i % 5) * 26 + 18 * math.sin(progress * math.pi * 2 + i);
+    for (var i = 0; i < 28; i++) {
+      final angle = i * 2.39996 + progress * 0.9;
+      final dist = 82 + (i % 7) * 32 + 12 * math.sin(progress * math.pi * 2 + i);
       final pos = Offset(
         center.dx + math.cos(angle) * dist,
-        center.dy + math.sin(angle) * dist * 0.85,
+        center.dy + math.sin(angle) * dist * 0.9,
       );
-      final pulse = 0.4 + 0.6 * math.sin(progress * math.pi * 6 + i);
-      final r = (i % 3 == 0 ? 2.6 : 1.6) * pulse;
+      final pulse = 0.35 + 0.65 * math.sin(progress * math.pi * 6 + i);
+      final r = (i % 4 == 0 ? 2.4 : 1.3) * pulse;
       sparkPaint.color = (i.isEven ? const Color(0xFFC4B5FD) : Colors.white)
-          .withValues(alpha: 0.25 + 0.55 * pulse);
+          .withValues(alpha: 0.25 + 0.65 * pulse);
       canvas.drawCircle(pos, r, sparkPaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _SplashLightPainter oldDelegate) =>
+  bool shouldRepaint(covariant _CinematicSplashGlowPainter oldDelegate) =>
       oldDelegate.progress != progress;
 }

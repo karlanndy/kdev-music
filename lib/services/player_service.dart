@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../models/equalizer_model.dart';
 import '../models/media_item.dart';
 import 'database_service.dart';
@@ -38,6 +40,7 @@ class PlayerService extends ChangeNotifier {
   Duration _duration = Duration.zero;
   bool _preferVideoView = true;
   EqualizerSettings _equalizer = EqualizerSettings.flat;
+  String? _lastError;
 
   Timer? _sleepTimer;
   int _sleepMinutes = 0; // 0 = off, -1 = end of track, >0 = minutes
@@ -58,6 +61,7 @@ class PlayerService extends ChangeNotifier {
   bool get preferVideoView => _preferVideoView;
   EqualizerSettings get equalizer => _equalizer;
   int get sleepMinutes => _sleepMinutes;
+  String? get lastError => _lastError;
 
   bool get showVideoSurface =>
       (currentItem?.isVideo ?? false) && _preferVideoView;
@@ -98,9 +102,35 @@ class PlayerService extends ChangeNotifier {
         _handleTrackCompleted();
       }
     });
+    _player.stream.error.listen((err) {
+      if (err.trim().isNotEmpty) {
+        _lastError = err;
+        notifyListeners();
+      }
+    });
+  }
+
+  /// Resuelve la ruta real del archivo incluso si iOS cambió el UUID del sandbox
+  /// tras reinstalar la app.
+  Future<String?> _resolvePlayablePath(String storedPath) async {
+    final direct = File(storedPath);
+    if (await direct.exists() && await direct.length() > 0) {
+      return direct.path;
+    }
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final fallback = File(
+        p.join(docsDir.path, 'KDEV_Music', p.basename(storedPath)),
+      );
+      if (await fallback.exists() && await fallback.length() > 0) {
+        return fallback.path;
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<void> playItem(MediaItem item, {List<MediaItem>? queue}) async {
+    _lastError = null;
     if (queue != null && queue.isNotEmpty) {
       _queue = List<MediaItem>.from(queue);
       _currentIndex = _queue.indexWhere((e) => e.id == item.id);
@@ -119,15 +149,42 @@ class PlayerService extends ChangeNotifier {
     }
 
     _preferVideoView = item.isVideo;
-    await _player.open(Media(item.path), play: true);
-    if (item.isVideo) {
-      final sidecarAudio = File('${item.path}.audio.m4a');
-      if (await sidecarAudio.exists()) {
-        await _player.setAudioTrack(AudioTrack.uri(sidecarAudio.path));
-      }
+    notifyListeners();
+
+    final resolvedPath = await _resolvePlayablePath(item.path);
+    if (resolvedPath == null) {
+      _lastError =
+          'Archivo no encontrado en este dispositivo. Vuelve a importarlo o descargarlo.';
+      notifyListeners();
+      return;
     }
-    await _player.setRate(_speed);
-    await _applyEqualizerToEngine();
+
+    try {
+      await _player.setVolume(100.0);
+      await _player.open(
+        Media(Uri.file(resolvedPath).toString()),
+        play: true,
+      );
+      if (item.isVideo) {
+        final sidecarAudio = File('$resolvedPath.audio.m4a');
+        if (await sidecarAudio.exists()) {
+          try {
+            await _player.setAudioTrack(
+              AudioTrack.uri(Uri.file(sidecarAudio.path).toString()),
+            );
+          } catch (_) {}
+        }
+      }
+      try {
+        await _player.setRate(_speed);
+      } catch (_) {}
+      try {
+        await _applyEqualizerToEngine();
+      } catch (_) {}
+      await _player.play();
+    } catch (e) {
+      _lastError = 'No se pudo reproducir la pista: $e';
+    }
     notifyListeners();
   }
 
