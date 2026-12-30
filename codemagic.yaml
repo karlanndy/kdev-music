@@ -25,7 +25,7 @@ workflows:
       - name: Install Flutter packages & App Icons
         script: |
           flutter pub get
-          dart run flutter_launcher_icons
+          dart run flutter_launcher_icons -f flutter_launcher_icons_ios.yaml
       - name: Install CocoaPods
         script: |
           cd ios && pod install && cd ..
