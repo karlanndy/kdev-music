@@ -53,4 +53,5 @@ flutter:
   assets:
     - assets/images/k_dev_music_icon.png
     - assets/images/k_dev_music_logo_dark.jpg
+    - assets/images/kdev_music_disc.png
     - assets/audio/

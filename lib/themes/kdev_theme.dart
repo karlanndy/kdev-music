@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Los 3 temas oficiales de K-DEV Music, alineados con el Estudio de Temas de K-DEV Studio.
+/// Los 7 temas oficiales de K-DEV Music.
 enum KDevThemeId {
   perlaLunar,
   perlaLunarOscura,
   obsidianaPlateada,
+  auroraBoreal,
+  sunsetGold,
+  cyberNeon,
+  auraVioleta,
 }
 
 class KDevThemeTokens extends ThemeExtension<KDevThemeTokens> {
@@ -108,7 +112,7 @@ class KDevThemeTokens extends ThemeExtension<KDevThemeTokens> {
   static const perlaLunarOscura = KDevThemeTokens(
     id: KDevThemeId.perlaLunarOscura,
     name: 'Perla Lunar Oscura',
-    subtitle: 'Lila noche profundo, morado carbón y destellos estelares',
+    subtitle: 'Negro y plata con acentos lila apagado y destellos estelares',
     badge: 'OSCURA',
     isDark: true,
     background: Color(0xFF161321),
@@ -153,12 +157,12 @@ class KDevThemeTokens extends ThemeExtension<KDevThemeTokens> {
     ],
   );
 
-  /// 3. Obsidiana Plateada (Negro con Plateado - Nuevo)
+  /// 3. Obsidiana Plateada (Negro con Plateado)
   static const obsidianaPlateada = KDevThemeTokens(
     id: KDevThemeId.obsidianaPlateada,
     name: 'Obsidiana Plateada',
     subtitle: 'Negro obsidiana puro, grafito metálico y ondas platino cepillado',
-    badge: 'NUEVO',
+    badge: 'PLATA',
     isDark: true,
     background: Color(0xFF0B0B0D),
     backgroundGradient: [
@@ -202,20 +206,276 @@ class KDevThemeTokens extends ThemeExtension<KDevThemeTokens> {
     ],
   );
 
+  /// 4. Aurora Boreal (Verde esmeralda / Turquesa profundo + Cian / Menta)
+  static const auroraBoreal = KDevThemeTokens(
+    id: KDevThemeId.auroraBoreal,
+    name: 'Aurora Boreal',
+    subtitle: 'Verde esmeralda, turquesa profundo y acentos cian y menta',
+    badge: 'NUEVO',
+    isDark: true,
+    background: Color(0xFF06181A),
+    backgroundGradient: [
+      Color(0xFF06181A),
+      Color(0xFF0B2B2E),
+      Color(0xFF0F3C3D),
+      Color(0xFF071418),
+    ],
+    cardColor: Color(0xEE0C2327),
+    cardGradient: [
+      Color(0xF2123338),
+      Color(0xEE0C2327),
+      Color(0xEB08191C),
+    ],
+    cardBorder: Color(0x5E2DD4BF),
+    accent: Color(0xFF2DD4BF),
+    accentGradient: [
+      Color(0xFF34D399),
+      Color(0xFF2DD4BF),
+      Color(0xFF22D3EE),
+    ],
+    onAccent: Color(0xFF052220),
+    textPrimary: Color(0xFFECFEFF),
+    textMuted: Color(0xFF99D1CC),
+    waveColors: [
+      Color(0xFF0D9488),
+      Color(0xFF34D399),
+      Color(0xFF2DD4BF),
+      Color(0xFFA7F3D0),
+      Color(0xFF22D3EE),
+      Color(0xFF2DD4BF),
+    ],
+    sparkTintA: Color(0xFF34D399),
+    sparkTintB: Color(0xFF22D3EE),
+    glowColor: Color(0x662DD4BF),
+    swatches: [
+      Color(0xFF06181A),
+      Color(0xFF0F3C3D),
+      Color(0xFF2DD4BF),
+      Color(0xFF34D399),
+    ],
+  );
+
+  /// 5. Sunset Gold / Ámbar (Negro cálido + Dorados / Ámbar metálicos)
+  static const sunsetGold = KDevThemeTokens(
+    id: KDevThemeId.sunsetGold,
+    name: 'Sunset Gold',
+    subtitle: 'Negro cálido con tonos dorados y ámbar metálicos',
+    badge: 'NUEVO',
+    isDark: true,
+    background: Color(0xFF14100A),
+    backgroundGradient: [
+      Color(0xFF14100A),
+      Color(0xFF21180E),
+      Color(0xFF2C1E10),
+      Color(0xFF100B07),
+    ],
+    cardColor: Color(0xEE1F1710),
+    cardGradient: [
+      Color(0xF22D2116),
+      Color(0xEE1F1710),
+      Color(0xEB150F0A),
+    ],
+    cardBorder: Color(0x66FBBF24),
+    accent: Color(0xFFF59E0B),
+    accentGradient: [
+      Color(0xFFFDE68A),
+      Color(0xFFFBBF24),
+      Color(0xFFF59E0B),
+    ],
+    onAccent: Color(0xFF1B1206),
+    textPrimary: Color(0xFFFFFBEB),
+    textMuted: Color(0xFFD6C098),
+    waveColors: [
+      Color(0xFFD97706),
+      Color(0xFFFBBF24),
+      Color(0xFFFDE68A),
+      Color(0xFFF59E0B),
+      Color(0xFFFB923C),
+      Color(0xFFFBBF24),
+    ],
+    sparkTintA: Color(0xFFFDE68A),
+    sparkTintB: Color(0xFFF59E0B),
+    glowColor: Color(0x66F59E0B),
+    swatches: [
+      Color(0xFF14100A),
+      Color(0xFF2C1E10),
+      Color(0xFFF59E0B),
+      Color(0xFFFDE68A),
+    ],
+  );
+
+  /// 6. Cyber Neon (Azul eléctrico, cian y magenta)
+  static const cyberNeon = KDevThemeTokens(
+    id: KDevThemeId.cyberNeon,
+    name: 'Cyber Neon',
+    subtitle: 'Índigo nocturno con azul eléctrico, cian y magenta vibrante',
+    badge: 'NUEVO',
+    isDark: true,
+    background: Color(0xFF090A1A),
+    backgroundGradient: [
+      Color(0xFF090A1A),
+      Color(0xFF131233),
+      Color(0xFF1F0F36),
+      Color(0xFF070812),
+    ],
+    cardColor: Color(0xEE111229),
+    cardGradient: [
+      Color(0xF21B183D),
+      Color(0xEE111229),
+      Color(0xEB0B0B1B),
+    ],
+    cardBorder: Color(0x6638BDF8),
+    accent: Color(0xFF22D3EE),
+    accentGradient: [
+      Color(0xFF38BDF8),
+      Color(0xFF22D3EE),
+      Color(0xFFE879F9),
+      Color(0xFFEC4899),
+    ],
+    onAccent: Color(0xFF070A16),
+    textPrimary: Color(0xFFF0F9FF),
+    textMuted: Color(0xFFA5B4FC),
+    waveColors: [
+      Color(0xFF38BDF8),
+      Color(0xFF22D3EE),
+      Color(0xFFE879F9),
+      Color(0xFFEC4899),
+      Color(0xFF818CF8),
+      Color(0xFF22D3EE),
+    ],
+    sparkTintA: Color(0xFF22D3EE),
+    sparkTintB: Color(0xFFE879F9),
+    glowColor: Color(0x66E879F9),
+    swatches: [
+      Color(0xFF090A1A),
+      Color(0xFF38BDF8),
+      Color(0xFF22D3EE),
+      Color(0xFFEC4899),
+    ],
+  );
+
+  /// 7. Aura Violeta (Lila apagado, lavanda suave y plata)
+  static const auraVioleta = KDevThemeTokens(
+    id: KDevThemeId.auraVioleta,
+    name: 'Aura Violeta',
+    subtitle: 'Ciruela profundo con lila apagado, lavanda suave y plata',
+    badge: 'NUEVO',
+    isDark: true,
+    background: Color(0xFF120D1F),
+    backgroundGradient: [
+      Color(0xFF120D1F),
+      Color(0xFF1E1635),
+      Color(0xFF291D44),
+      Color(0xFF140F24),
+    ],
+    cardColor: Color(0xEE1A132C),
+    cardGradient: [
+      Color(0xF2261C3F),
+      Color(0xEE1A132C),
+      Color(0xEB130D21),
+    ],
+    cardBorder: Color(0x66C4B5FD),
+    accent: Color(0xFFD8B4FE),
+    accentGradient: [
+      Color(0xFFE2E8F0),
+      Color(0xFFC4B5FD),
+      Color(0xFFD8B4FE),
+    ],
+    onAccent: Color(0xFF160E26),
+    textPrimary: Color(0xFFF5F3FF),
+    textMuted: Color(0xFFC4B5D9),
+    waveColors: [
+      Color(0xFF94A3B8),
+      Color(0xFFE2E8F0),
+      Color(0xFFC4B5FD),
+      Color(0xFFD8B4FE),
+      Color(0xFFF5D0FE),
+      Color(0xFFC4B5FD),
+    ],
+    sparkTintA: Color(0xFFD8B4FE),
+    sparkTintB: Color(0xFFE2E8F0),
+    glowColor: Color(0x66C4B5FD),
+    swatches: [
+      Color(0xFF120D1F),
+      Color(0xFF291D44),
+      Color(0xFFC4B5FD),
+      Color(0xFFE2E8F0),
+    ],
+  );
+
   static const all = [
     perlaLunar,
     perlaLunarOscura,
     obsidianaPlateada,
+    auroraBoreal,
+    sunsetGold,
+    cyberNeon,
+    auraVioleta,
   ];
 
   static KDevThemeTokens fromId(KDevThemeId id) => switch (id) {
         KDevThemeId.perlaLunar => perlaLunar,
         KDevThemeId.perlaLunarOscura => perlaLunarOscura,
         KDevThemeId.obsidianaPlateada => obsidianaPlateada,
+        KDevThemeId.auroraBoreal => auroraBoreal,
+        KDevThemeId.sunsetGold => sunsetGold,
+        KDevThemeId.cyberNeon => cyberNeon,
+        KDevThemeId.auraVioleta => auraVioleta,
       };
 
   static KDevThemeTokens of(BuildContext context) =>
       Theme.of(context).extension<KDevThemeTokens>() ?? perlaLunar;
+
+  /// Aplica un color principal (y secundario opcional) personalizado a las
+  /// ondas, acentos, brillos y controles sin alterar el fondo del tema activo.
+  KDevThemeTokens withCustomWaveColor(Color primary, [Color? secondary]) {
+    final hsv = HSVColor.fromColor(primary);
+    final derivedSecondary = secondary ??
+        hsv.withHue((hsv.hue + 36) % 360).withSaturation(
+              (hsv.saturation * 0.92).clamp(0.25, 1.0),
+            ).withValue(
+              (hsv.value + 0.08).clamp(0.45, 1.0),
+            ).toColor();
+    final highlight = Color.lerp(primary, Colors.white, isDark ? 0.55 : 0.35)!;
+    final deep = Color.lerp(derivedSecondary, Colors.black, isDark ? 0.12 : 0.04)!;
+    final onAcc = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF12101A);
+
+    return KDevThemeTokens(
+      id: id,
+      name: name,
+      subtitle: subtitle,
+      badge: badge,
+      isDark: isDark,
+      background: background,
+      backgroundGradient: backgroundGradient,
+      cardColor: cardColor,
+      cardGradient: cardGradient,
+      cardBorder: Color.lerp(cardBorder, primary, 0.35)!,
+      accent: primary,
+      accentGradient: [
+        highlight,
+        primary,
+        derivedSecondary,
+      ],
+      onAccent: onAcc,
+      textPrimary: textPrimary,
+      textMuted: textMuted,
+      waveColors: [
+        deep,
+        primary,
+        highlight,
+        derivedSecondary,
+        primary,
+        highlight,
+      ],
+      sparkTintA: primary,
+      sparkTintB: derivedSecondary,
+      glowColor: primary.withValues(alpha: isDark ? 0.45 : 0.55),
+      swatches: swatches,
+    );
+  }
 
   BoxDecoration surfaceDecoration({
     double radius = 22,

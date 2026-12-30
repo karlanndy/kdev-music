@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../services/player_service.dart';
 import '../../themes/kdev_theme.dart';
+import '../screens/themes_studio_screen.dart';
 import 'equalizer_sheet.dart';
 import 'queue_sheet.dart';
 import 'vinyl_disc_widget.dart';
@@ -288,6 +289,15 @@ class _PlayerCardState extends State<PlayerCard> {
                       context: context,
                       isScrollControlled: true,
                       builder: (_) => const QueueSheet(),
+                    ),
+                  ),
+                  _ToolChip(
+                    icon: Icons.palette_outlined,
+                    label: 'Personalizar',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ThemesStudioScreen(),
+                      ),
                     ),
                   ),
                   if (item != null)

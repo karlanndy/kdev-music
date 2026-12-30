@@ -177,5 +177,7 @@ class LunarBackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant LunarBackdropPainter oldDelegate) =>
-      oldDelegate.phase != phase || oldDelegate.tokens.id != tokens.id;
+      oldDelegate.phase != phase ||
+      oldDelegate.tokens.id != tokens.id ||
+      oldDelegate.tokens.accent != tokens.accent;
 }

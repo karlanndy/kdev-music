@@ -62,7 +62,7 @@ class HomeScreen extends StatelessWidget {
                   onPressed: () => LibraryController.instance.importFromDevice(),
                 ),
                 IconButton(
-                  tooltip: 'Estudio de temas',
+                  tooltip: 'Personalización',
                   icon: const Icon(Icons.palette_outlined),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
