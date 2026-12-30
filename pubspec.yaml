@@ -24,8 +24,7 @@ dependencies:
   sqflite_common_ffi: ^2.3.4
   shared_preferences: ^2.3.3
 
-  # Descargas autónomas de YouTube directamente en el dispositivo (sin servidor PC)
-  youtube_explode_dart: ^3.1.0
+  # Descargas autónomas de YouTube directamente en el dispositivo (InnerTube, sin servidor PC)
   http: ^1.2.2
 
   # Utilidades de UI

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
@@ -119,6 +120,12 @@ class PlayerService extends ChangeNotifier {
 
     _preferVideoView = item.isVideo;
     await _player.open(Media(item.path), play: true);
+    if (item.isVideo) {
+      final sidecarAudio = File('${item.path}.audio.m4a');
+      if (await sidecarAudio.exists()) {
+        await _player.setAudioTrack(AudioTrack.uri(sidecarAudio.path));
+      }
+    }
     await _player.setRate(_speed);
     await _applyEqualizerToEngine();
     notifyListeners();
