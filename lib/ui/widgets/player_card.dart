@@ -64,7 +64,7 @@ class _PlayerCardState extends State<PlayerCard> {
               else
                 VinylDiscWidget(
                   isPlaying: player.isPlaying,
-                  size: isCompactPhone ? 142 : 184,
+                  size: isCompactPhone ? 148 : 180,
                   positionMs: player.position.inMilliseconds,
                   speed: player.speed,
                 ),
