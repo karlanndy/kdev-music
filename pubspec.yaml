@@ -24,7 +24,8 @@ dependencies:
   sqflite_common_ffi: ^2.3.4
   shared_preferences: ^2.3.3
 
-  # Red para el servicio local de descargas (yt-dlp + ffmpeg)
+  # Descargas autónomas de YouTube directamente en el dispositivo (sin servidor PC)
+  youtube_explode_dart: ^2.3.6
   http: ^1.2.2
 
   # Utilidades de UI

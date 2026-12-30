@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/library_controller.dart';
 import '../../services/player_service.dart';
 import '../../services/youtube_service.dart';
@@ -14,12 +13,8 @@ class YouTubeDownloaderModal extends StatefulWidget {
 }
 
 class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
-  static const _serverPrefKey = 'kdev_music_yt_server_url';
-
   final _urlController = TextEditingController();
-  final _serverController = TextEditingController(text: 'http://127.0.0.1:4789');
   final _service = YouTubeService();
-  bool _showServerConfig = false;
 
   YouTubeVideoInfo? _info;
   bool _analyzing = false;
@@ -28,39 +23,13 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
   String _stage = '';
   String? _error;
 
-  String _mp3Bitrate = '192';
+  String _audioBitrate = '192';
   String _mp4Resolution = '720';
   String? _selectedPlaylistId;
 
   @override
-  void initState() {
-    super.initState();
-    _loadServerUrl();
-  }
-
-  Future<void> _loadServerUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_serverPrefKey);
-    if (saved != null && saved.trim().isNotEmpty && mounted) {
-      setState(() {
-        _serverController.text = saved.trim();
-        _service.baseUrl = saved.trim();
-      });
-    }
-  }
-
-  Future<void> _saveServerUrl(String value) async {
-    final clean = value.trim().replaceAll(RegExp(r'/+$'), '');
-    if (clean.isEmpty) return;
-    _service.baseUrl = clean;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_serverPrefKey, clean);
-  }
-
-  @override
   void dispose() {
     _urlController.dispose();
-    _serverController.dispose();
     super.dispose();
   }
 
@@ -124,12 +93,15 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
       });
 
       if (update.status == 'completed' && update.localPath != null) {
+        final actualFmt = update.actualFormat ?? format.toUpperCase();
         final item = await LibraryController.instance.addDownloadedMedia(
           title: info.title,
           path: update.localPath!,
-          format: format.toUpperCase(),
+          format: actualFmt,
           isVideo: format == 'mp4',
-          sourceLabel: format == 'mp4' ? '${quality}p · YouTube' : '${quality}kbps · YouTube',
+          sourceLabel: format == 'mp4'
+              ? '${quality}p · YouTube'
+              : '${quality}kbps · YouTube',
           durationMs: info.durationSeconds * 1000,
           thumbnailUrl: info.thumbnail,
           playlistId: _selectedPlaylistId,
@@ -174,37 +146,12 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Pegar URL → MP3 / MP4',
+                      'Pegar URL → Audio / MP4',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Configurar IP del servidor PC (Wi-Fi)',
-                    icon: Icon(
-                      Icons.settings_ethernet_rounded,
-                      color: _showServerConfig ? tokens.accent : tokens.textMuted,
-                    ),
-                    onPressed: () =>
-                        setState(() => _showServerConfig = !_showServerConfig),
-                  ),
                 ],
               ),
-              if (_showServerConfig) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _serverController,
-                  decoration: InputDecoration(
-                    labelText: 'Servidor PC (ej. http://192.168.1.50:4789)',
-                    prefixIcon: const Icon(Icons.wifi_rounded),
-                    filled: true,
-                    fillColor: tokens.background.withValues(alpha: 0.5),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onChanged: _saveServerUrl,
-                ),
-              ],
               const SizedBox(height: 14),
 
               // Campo de URL + Botón Pegar + Analizar
@@ -245,7 +192,9 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.search_rounded),
-                  label: Text(_analyzing ? 'Analizando enlace...' : 'Analizar / Descargar'),
+                  label: Text(
+                    _analyzing ? 'Analizando enlace...' : 'Analizar / Descargar',
+                  ),
                 ),
               ),
 
@@ -256,7 +205,9 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
                     color: Colors.redAccent.withValues(alpha: 0.14),
-                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Text(
                     _error!,
@@ -343,11 +294,11 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                   const SizedBox(height: 14),
                 ],
 
-                // Modo 1: Convertir a MP3 (128 / 192 / 320 kbps)
+                // Modo 1: Descargar Audio directo (128 / 192 / 320 kbps)
                 Row(
                   children: [
                     DropdownButton<String>(
-                      value: _mp3Bitrate,
+                      value: _audioBitrate,
                       items: const [
                         DropdownMenuItem(value: '128', child: Text('128 kbps')),
                         DropdownMenuItem(value: '192', child: Text('192 kbps')),
@@ -355,7 +306,7 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                       ],
                       onChanged: _downloading
                           ? null
-                          : (v) => setState(() => _mp3Bitrate = v ?? '192'),
+                          : (v) => setState(() => _audioBitrate = v ?? '192'),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -364,10 +315,10 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                             ? null
                             : () => _startDownload(
                                   format: 'mp3',
-                                  quality: _mp3Bitrate,
+                                  quality: _audioBitrate,
                                 ),
                         icon: const Icon(Icons.audiotrack_rounded),
-                        label: const Text('Convertir a MP3'),
+                        label: const Text('Descargar Audio'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF16A34A),
                           foregroundColor: Colors.white,
