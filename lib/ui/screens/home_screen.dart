@@ -43,11 +43,7 @@ class HomeScreen extends StatelessWidget {
           child: Scaffold(
             backgroundColor: Colors.transparent,
             appBar: AppBar(
-              leading: IconButton(
-                tooltip: 'Regresar',
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
+              automaticallyImplyLeading: false,
               title: const KDevHeaderBrand(),
               actions: [
                 IconButton(
