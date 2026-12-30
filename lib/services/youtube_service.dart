@@ -87,8 +87,16 @@ class YouTubeService {
       );
 
       final manifest = await yt.videos.streamsClient
-          .getManifest(info.id)
-          .timeout(const Duration(seconds: 25));
+          .getManifest(
+            info.id,
+            ytClients: [
+              YoutubeApiClient.ios,
+              YoutubeApiClient.androidVr,
+              YoutubeApiClient.mweb,
+              YoutubeApiClient.tv,
+            ],
+          )
+          .timeout(const Duration(seconds: 30));
 
       StreamInfo selectedStream;
       String ext;
