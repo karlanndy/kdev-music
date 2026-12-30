@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -99,6 +100,13 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> deleteMedia(String id) async {
+    final target = _items.where((e) => e.id == id).firstOrNull;
+    if (target != null) {
+      try {
+        final sidecar = File('${target.path}.audio.m4a');
+        if (await sidecar.exists()) await sidecar.delete();
+      } catch (_) {}
+    }
     await _db.deleteMedia(id);
     await load();
   }
