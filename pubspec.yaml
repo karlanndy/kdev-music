@@ -17,7 +17,7 @@ dependencies:
   media_kit_libs_video: ^1.0.5
 
   # Selector nativo de archivos y almacenamiento local
-  file_picker: ^8.1.4
+  file_picker: ^10.1.2
   path_provider: ^2.1.5
   path: ^1.9.0
   sqflite: ^2.4.1
