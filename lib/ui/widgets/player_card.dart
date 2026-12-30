@@ -197,10 +197,10 @@ class _PlayerCardState extends State<PlayerCard> {
                     tooltip: 'Repetir',
                     onPressed: player.cycleRepeatMode,
                     icon: Icon(
-                      player.repeatMode == RepeatMode.one
+                      player.repeatMode == PlaybackRepeatMode.one
                           ? Icons.repeat_one_rounded
                           : Icons.repeat_rounded,
-                      color: player.repeatMode != RepeatMode.off
+                      color: player.repeatMode != PlaybackRepeatMode.off
                           ? tokens.accent
                           : tokens.textMuted,
                     ),

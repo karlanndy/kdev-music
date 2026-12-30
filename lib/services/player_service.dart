@@ -7,7 +7,7 @@ import '../models/equalizer_model.dart';
 import '../models/media_item.dart';
 import 'database_service.dart';
 
-enum RepeatMode { off, all, one }
+enum PlaybackRepeatMode { off, all, one }
 
 class PlayerService extends ChangeNotifier {
   PlayerService._() {
@@ -31,7 +31,7 @@ class PlayerService extends ChangeNotifier {
   int _currentIndex = -1;
   bool _isPlaying = false;
   bool _shuffle = false;
-  RepeatMode _repeatMode = RepeatMode.off;
+  PlaybackRepeatMode _repeatMode = PlaybackRepeatMode.off;
   double _speed = 1.0;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -50,7 +50,7 @@ class PlayerService extends ChangeNotifier {
           : null;
   bool get isPlaying => _isPlaying;
   bool get shuffle => _shuffle;
-  RepeatMode get repeatMode => _repeatMode;
+  PlaybackRepeatMode get repeatMode => _repeatMode;
   double get speed => _speed;
   Duration get position => _position;
   Duration get duration => _duration;
@@ -167,7 +167,7 @@ class PlayerService extends ChangeNotifier {
       _currentIndex = nextIdx;
     } else if (_currentIndex + 1 < _queue.length) {
       _currentIndex++;
-    } else if (_repeatMode == RepeatMode.all) {
+    } else if (_repeatMode == PlaybackRepeatMode.all) {
       _currentIndex = 0;
     } else {
       return;
@@ -183,7 +183,7 @@ class PlayerService extends ChangeNotifier {
     }
     if (_currentIndex > 0) {
       _currentIndex--;
-    } else if (_repeatMode == RepeatMode.all) {
+    } else if (_repeatMode == PlaybackRepeatMode.all) {
       _currentIndex = _queue.length - 1;
     }
     await playItem(_queue[_currentIndex], queue: _queue);
@@ -206,9 +206,9 @@ class PlayerService extends ChangeNotifier {
 
   void cycleRepeatMode() {
     _repeatMode = switch (_repeatMode) {
-      RepeatMode.off => RepeatMode.all,
-      RepeatMode.all => RepeatMode.one,
-      RepeatMode.one => RepeatMode.off,
+      PlaybackRepeatMode.off => PlaybackRepeatMode.all,
+      PlaybackRepeatMode.all => PlaybackRepeatMode.one,
+      PlaybackRepeatMode.one => PlaybackRepeatMode.off,
     };
     notifyListeners();
   }
@@ -274,7 +274,7 @@ class PlayerService extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (_repeatMode == RepeatMode.one && currentItem != null) {
+    if (_repeatMode == PlaybackRepeatMode.one && currentItem != null) {
       playItem(currentItem!, queue: _queue);
       return;
     }
