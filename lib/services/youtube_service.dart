@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 class YouTubeVideoInfo {
   const YouTubeVideoInfo({
@@ -21,16 +20,6 @@ class YouTubeVideoInfo {
   final int durationSeconds;
   final String thumbnail;
   final String webpageUrl;
-
-  factory YouTubeVideoInfo.fromJson(Map<String, dynamic> json) =>
-      YouTubeVideoInfo(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? 'Sin título',
-        uploader: json['uploader'] as String? ?? 'YouTube',
-        durationSeconds: (json['duration'] as num?)?.toInt() ?? 0,
-        thumbnail: json['thumbnail'] as String? ?? '',
-        webpageUrl: json['webpageUrl'] as String? ?? '',
-      );
 }
 
 class DownloadProgress {
@@ -40,6 +29,7 @@ class DownloadProgress {
     required this.progress,
     this.error,
     this.localPath,
+    this.actualFormat,
   });
 
   final String status; // running | completed | error
@@ -47,127 +37,163 @@ class DownloadProgress {
   final double progress; // 0..100
   final String? error;
   final String? localPath;
+  final String? actualFormat;
 }
 
+/// Servicio 100% autónomo en el dispositivo (iOS, Android y Windows) usando
+/// `youtube_explode_dart`, sin necesidad de servidor en PC.
 class YouTubeService {
-  YouTubeService({this.baseUrl = 'http://127.0.0.1:4789'});
-
-  String baseUrl;
+  String _sanitize(String name) {
+    final cleaned = name.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '').trim();
+    if (cleaned.isEmpty) return 'kdev_media';
+    return cleaned.length > 90 ? cleaned.substring(0, 90) : cleaned;
+  }
 
   Future<YouTubeVideoInfo> fetchInfo(String url) async {
-    final res = await http
-        .post(
-          Uri.parse('$baseUrl/api/info'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'url': url.trim()}),
-        )
-        .timeout(const Duration(seconds: 30));
-
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode != 200) {
-      throw Exception(data['error'] ?? 'Error al analizar el enlace.');
+    final yt = YoutubeExplode();
+    try {
+      final video = await yt.videos
+          .get(url.trim())
+          .timeout(const Duration(seconds: 25));
+      return YouTubeVideoInfo(
+        id: video.id.value,
+        title: video.title,
+        uploader: video.author,
+        durationSeconds: video.duration?.inSeconds ?? 0,
+        thumbnail: video.thumbnails.highResUrl,
+        webpageUrl: video.url,
+      );
+    } on TimeoutException {
+      throw Exception('Tiempo de espera agotado al consultar YouTube. Revisa tu conexión.');
+    } catch (e) {
+      throw Exception('No se pudo analizar el enlace de YouTube: $e');
+    } finally {
+      yt.close();
     }
-    return YouTubeVideoInfo.fromJson(data);
   }
 
   Stream<DownloadProgress> download({
     required YouTubeVideoInfo info,
-    required String format, // 'mp3' | 'mp4'
+    required String format, // 'mp3' (audio) | 'mp4' (video)
     required String quality, // '128','192','320' | '720','480','360'
   }) async* {
-    yield const DownloadProgress(
-      status: 'running',
-      stage: 'Conectando con el servicio local...',
-      progress: 2,
-    );
+    final yt = YoutubeExplode();
+    IOSink? sink;
+    try {
+      yield const DownloadProgress(
+        status: 'running',
+        stage: 'Obteniendo flujos de YouTube...',
+        progress: 4,
+      );
 
-    final startRes = await http.post(
-      Uri.parse('$baseUrl/api/download'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'url': info.webpageUrl,
-        'format': format,
-        'quality': quality,
-        'title': info.title,
-      }),
-    );
+      final manifest = await yt.videos.streamsClient
+          .getManifest(info.id)
+          .timeout(const Duration(seconds: 25));
 
-    final startData = jsonDecode(startRes.body) as Map<String, dynamic>;
-    if (startRes.statusCode != 200) {
+      StreamInfo selectedStream;
+      String ext;
+
+      if (format == 'mp4') {
+        final muxed = manifest.muxed.toList();
+        if (muxed.isEmpty) {
+          throw Exception('No se encontró un flujo de video MP4 compatible.');
+        }
+        final targetHeight = int.tryParse(quality) ?? 720;
+        muxed.sort((a, b) =>
+            (a.videoResolution.height - targetHeight).abs().compareTo(
+                  (b.videoResolution.height - targetHeight).abs(),
+                ));
+        selectedStream = muxed.first;
+        ext = 'mp4';
+      } else {
+        final audios = manifest.audioOnly.toList();
+        if (audios.isEmpty) {
+          throw Exception('No se encontró un flujo de audio disponible.');
+        }
+        // Preferir M4A/MP4 (compatible nativamente en iOS, Android y Windows)
+        final m4aList = audios
+            .where((a) => a.container.name.toLowerCase() == 'mp4')
+            .toList();
+        final pool = m4aList.isNotEmpty ? m4aList : audios;
+        final targetKbps = int.tryParse(quality) ?? 192;
+        pool.sort((a, b) =>
+            (a.bitrate.kiloBitsPerSecond - targetKbps).abs().compareTo(
+                  (b.bitrate.kiloBitsPerSecond - targetKbps).abs(),
+                ));
+        selectedStream = pool.first;
+        ext = selectedStream.container.name.toLowerCase() == 'mp4'
+            ? 'm4a'
+            : selectedStream.container.name.toLowerCase();
+      }
+
+      final docsDir = await getApplicationDocumentsDirectory();
+      final targetDir = Directory(p.join(docsDir.path, 'KDEV_Music'));
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+
+      final safeTitle = _sanitize(info.title);
+      final targetPath = p.join(
+        targetDir.path,
+        '${DateTime.now().millisecondsSinceEpoch}_$safeTitle.$ext',
+      );
+
+      final file = File(targetPath);
+      sink = file.openWrite();
+
+      final totalBytes = selectedStream.size.totalBytes;
+      var receivedBytes = 0;
+      var lastEmitPct = -1;
+
+      yield DownloadProgress(
+        status: 'running',
+        stage: format == 'mp4'
+            ? 'Descargando video MP4 (${quality}p)...'
+            : 'Descargando audio (${quality} kbps)...',
+        progress: 8,
+      );
+
+      final byteStream = yt.videos.streamsClient.get(selectedStream);
+      await for (final chunk in byteStream) {
+        sink.add(chunk);
+        receivedBytes += chunk.length;
+        if (totalBytes > 0) {
+          final pct = ((receivedBytes / totalBytes) * 90 + 8).clamp(8.0, 98.0);
+          final rounded = pct.round();
+          if (rounded != lastEmitPct) {
+            lastEmitPct = rounded;
+            yield DownloadProgress(
+              status: 'running',
+              stage: format == 'mp4'
+                  ? 'Descargando video MP4...'
+                  : 'Descargando audio...',
+              progress: pct,
+            );
+          }
+        }
+      }
+
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      yield DownloadProgress(
+        status: 'completed',
+        stage: '¡Descarga completada!',
+        progress: 100,
+        localPath: targetPath,
+        actualFormat: ext.toUpperCase(),
+      );
+    } catch (e) {
       yield DownloadProgress(
         status: 'error',
         stage: 'Error',
         progress: 0,
-        error: startData['error']?.toString() ?? 'No se pudo iniciar la descarga.',
+        error: e.toString().replaceFirst('Exception: ', ''),
       );
-      return;
-    }
-
-    final jobId = startData['jobId'] as String;
-
-    while (true) {
-      await Future<void>.delayed(const Duration(milliseconds: 650));
-      final pollRes = await http.get(Uri.parse('$baseUrl/api/progress/$jobId'));
-      final pollData = jsonDecode(pollRes.body) as Map<String, dynamic>;
-      final status = pollData['status'] as String? ?? 'running';
-      final stage = pollData['stage'] as String? ?? 'Procesando...';
-      final progress = (pollData['progress'] as num?)?.toDouble() ?? 0;
-
-      if (status == 'error') {
-        yield DownloadProgress(
-          status: 'error',
-          stage: 'Error',
-          progress: progress,
-          error: pollData['error']?.toString() ?? 'Error en la descarga.',
-        );
-        return;
-      }
-
-      if (status == 'completed') {
-        yield const DownloadProgress(
-          status: 'running',
-          stage: 'Guardando en tu biblioteca...',
-          progress: 98,
-        );
-
-        final docsDir = await getApplicationDocumentsDirectory();
-        final targetDir = Directory(p.join(docsDir.path, 'KDEV_Music'));
-        if (!await targetDir.exists()) {
-          await targetDir.create(recursive: true);
-        }
-        final fileName =
-            pollData['fileName'] as String? ?? '${info.id}.$format';
-        final targetPath = p.join(
-          targetDir.path,
-          '${DateTime.now().millisecondsSinceEpoch}_$fileName',
-        );
-
-        final fileRes = await http.get(Uri.parse('$baseUrl/api/file/$jobId'));
-        if (fileRes.statusCode != 200) {
-          yield const DownloadProgress(
-            status: 'error',
-            stage: 'Error',
-            progress: 98,
-            error: 'No se pudo transferir el archivo descargado.',
-          );
-          return;
-        }
-        await File(targetPath).writeAsBytes(fileRes.bodyBytes);
-
-        yield DownloadProgress(
-          status: 'completed',
-          stage: '¡Listo!',
-          progress: 100,
-          localPath: targetPath,
-        );
-        return;
-      }
-
-      yield DownloadProgress(
-        status: 'running',
-        stage: stage,
-        progress: progress,
-      );
+    } finally {
+      await sink?.close();
+      yt.close();
     }
   }
 }

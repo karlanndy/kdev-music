@@ -23,7 +23,7 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
   String _stage = '';
   String? _error;
 
-  String _mp3Bitrate = '192';
+  String _audioBitrate = '192';
   String _mp4Resolution = '720';
   String? _selectedPlaylistId;
 
@@ -93,12 +93,15 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
       });
 
       if (update.status == 'completed' && update.localPath != null) {
+        final actualFmt = update.actualFormat ?? format.toUpperCase();
         final item = await LibraryController.instance.addDownloadedMedia(
           title: info.title,
           path: update.localPath!,
-          format: format.toUpperCase(),
+          format: actualFmt,
           isVideo: format == 'mp4',
-          sourceLabel: format == 'mp4' ? '${quality}p · YouTube' : '${quality}kbps · YouTube',
+          sourceLabel: format == 'mp4'
+              ? '${quality}p · YouTube'
+              : '${quality}kbps · YouTube',
           durationMs: info.durationSeconds * 1000,
           thumbnailUrl: info.thumbnail,
           playlistId: _selectedPlaylistId,
@@ -141,9 +144,11 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                 children: [
                   Icon(Icons.download_for_offline_rounded, color: tokens.accent),
                   const SizedBox(width: 10),
-                  Text(
-                    'Pegar URL → MP3 / MP4',
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Expanded(
+                    child: Text(
+                      'Pegar URL → Audio / MP4',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
                 ],
               ),
@@ -187,7 +192,9 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.search_rounded),
-                  label: Text(_analyzing ? 'Analizando enlace...' : 'Analizar / Descargar'),
+                  label: Text(
+                    _analyzing ? 'Analizando enlace...' : 'Analizar / Descargar',
+                  ),
                 ),
               ),
 
@@ -198,7 +205,9 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
                     color: Colors.redAccent.withValues(alpha: 0.14),
-                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Text(
                     _error!,
@@ -285,11 +294,11 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                   const SizedBox(height: 14),
                 ],
 
-                // Modo 1: Convertir a MP3 (128 / 192 / 320 kbps)
+                // Modo 1: Descargar Audio directo (128 / 192 / 320 kbps)
                 Row(
                   children: [
                     DropdownButton<String>(
-                      value: _mp3Bitrate,
+                      value: _audioBitrate,
                       items: const [
                         DropdownMenuItem(value: '128', child: Text('128 kbps')),
                         DropdownMenuItem(value: '192', child: Text('192 kbps')),
@@ -297,7 +306,7 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                       ],
                       onChanged: _downloading
                           ? null
-                          : (v) => setState(() => _mp3Bitrate = v ?? '192'),
+                          : (v) => setState(() => _audioBitrate = v ?? '192'),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -306,10 +315,10 @@ class _YouTubeDownloaderModalState extends State<YouTubeDownloaderModal> {
                             ? null
                             : () => _startDownload(
                                   format: 'mp3',
-                                  quality: _mp3Bitrate,
+                                  quality: _audioBitrate,
                                 ),
                         icon: const Icon(Icons.audiotrack_rounded),
-                        label: const Text('Convertir a MP3'),
+                        label: const Text('Descargar Audio'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF16A34A),
                           foregroundColor: Colors.white,
