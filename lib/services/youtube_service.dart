@@ -101,7 +101,13 @@ class _PlayerResult {
 class YouTubeService {
   static const _playerEndpoint =
       'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
+  static const _swDataEndpoint = 'https://www.youtube.com/sw.js_data';
   static const _chunkSize = 512 * 1024; // 512 KB
+
+  static String? _cachedVisitorData;
+  static String? _cachedCookies;
+  static final Map<String, ({_PlayerResult result, DateTime fetchedAt})>
+      _playerCache = {};
 
   static const _clients = <_InnerTubeClient>[
     _InnerTubeClient(
@@ -165,71 +171,187 @@ class YouTubeService {
     return cleaned.length > 90 ? cleaned.substring(0, 90) : cleaned;
   }
 
+  Future<void> _ensureSession(
+    http.Client httpClient, {
+    String? videoId,
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _cachedVisitorData != null &&
+        _cachedVisitorData!.isNotEmpty) {
+      return;
+    }
+
+    // 1. Intentar obtener visitorData + cookies desde /sw.js_data
+    try {
+      final swRes = await httpClient
+          .get(
+            Uri.parse(_swDataEndpoint),
+            headers: {
+              'User-Agent': _clients.first.userAgent,
+              'Content-Type': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 12));
+      if (swRes.statusCode == 200) {
+        final rawCookie = swRes.headers['set-cookie'];
+        if (rawCookie != null && rawCookie.isNotEmpty) {
+          _cachedCookies = rawCookie
+              .split(RegExp(r',(?=\s*[^;=]+=)'))
+              .map((c) => c.split(';').first.trim())
+              .where((c) => c.contains('='))
+              .join('; ');
+        }
+        var txt = swRes.body;
+        if (txt.startsWith(")]}'")) txt = txt.substring(4);
+        final decoded = jsonDecode(txt);
+        if (decoded is List && decoded.isNotEmpty) {
+          final vd = decoded[0]?[2]?[0]?[0]?[13]?.toString();
+          if (vd != null && vd.isNotEmpty) {
+            _cachedVisitorData = vd;
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Respaldo: extraer VISITOR_DATA desde la página del video
+    if (videoId != null) {
+      try {
+        final wpRes = await httpClient
+            .get(
+              Uri.parse(
+                'https://www.youtube.com/watch?v=$videoId&bpctr=9999999999&has_verified=1',
+              ),
+              headers: {
+                'User-Agent': _clients.last.userAgent,
+                'Accept-Language': 'es-MX,es;q=0.9,en;q=0.8',
+              },
+            )
+            .timeout(const Duration(seconds: 12));
+        if (wpRes.statusCode == 200) {
+          final rawCookie = wpRes.headers['set-cookie'];
+          if (rawCookie != null && rawCookie.isNotEmpty) {
+            _cachedCookies = rawCookie
+                .split(RegExp(r',(?=\s*[^;=]+=)'))
+                .map((c) => c.split(';').first.trim())
+                .where((c) => c.contains('='))
+                .join('; ');
+          }
+          final match = RegExp(r'"VISITOR_DATA":"([^"]+)"').firstMatch(wpRes.body);
+          if (match != null) {
+            _cachedVisitorData = match.group(1);
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
   Future<_PlayerResult> _fetchPlayerJson(
     http.Client httpClient,
-    String videoId,
-  ) async {
-    String? lastError;
-
-    for (final client in _clients) {
-      try {
-        final response = await httpClient
-            .post(
-              Uri.parse(_playerEndpoint),
-              headers: {
-                'Content-Type': 'application/json',
-                'User-Agent': client.userAgent,
-                'X-Youtube-Client-Name': client.clientId,
-                'X-Youtube-Client-Version': client.clientVersion,
-              },
-              body: jsonEncode({
-                'videoId': videoId,
-                'contentCheckOk': true,
-                'racyCheckOk': true,
-                'context': {
-                  'client': {
-                    'clientName': client.clientName,
-                    'clientVersion': client.clientVersion,
-                    'deviceMake': client.deviceMake,
-                    'deviceModel': client.deviceModel,
-                    'userAgent': client.userAgent,
-                    'osName': client.osName,
-                    'osVersion': client.osVersion,
-                    'hl': 'en',
-                    'gl': 'US',
-                  },
-                },
-              }),
-            )
-            .timeout(const Duration(seconds: 25));
-
-        if (response.statusCode != 200) {
-          lastError =
-              'YouTube respondió HTTP ${response.statusCode} (${client.clientName}).';
-          continue;
-        }
-
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
-        final playability = json['playabilityStatus'] as Map<String, dynamic>?;
-        final status = playability?['status'] as String?;
-        final streamingData = json['streamingData'] as Map<String, dynamic>?;
-        final adaptive = (streamingData?['adaptiveFormats'] as List?) ?? const [];
-        final formats = (streamingData?['formats'] as List?) ?? const [];
-
-        if (status == 'OK' && (adaptive.isNotEmpty || formats.isNotEmpty)) {
-          return _PlayerResult(client: client, json: json);
-        }
-
-        lastError = (playability?['reason'] as String?)?.trim();
-        if (lastError == null || lastError.isEmpty) {
-          lastError =
-              'Video no disponible con ${client.clientName} (estado: ${status ?? 'desconocido'}).';
-        }
-      } on TimeoutException {
-        lastError = 'Tiempo de espera agotado al consultar YouTube.';
-      } catch (e) {
-        lastError = 'Error al consultar YouTube: $e';
+    String videoId, {
+    bool useCache = true,
+  }) async {
+    if (useCache) {
+      final cached = _playerCache[videoId];
+      if (cached != null &&
+          DateTime.now().difference(cached.fetchedAt) <
+              const Duration(minutes: 5)) {
+        return cached.result;
       }
+    }
+
+    String? lastError;
+    var hitBotCheck = false;
+
+    for (var pass = 0; pass < 2; pass++) {
+      await _ensureSession(
+        httpClient,
+        videoId: videoId,
+        forceRefresh: pass > 0,
+      );
+
+      for (final client in _clients) {
+        try {
+          final vd = _cachedVisitorData;
+          final cookies = _cachedCookies;
+          final response = await httpClient
+              .post(
+                Uri.parse(_playerEndpoint),
+                headers: {
+                  'Content-Type': 'application/json',
+                  'User-Agent': client.userAgent,
+                  'X-Youtube-Client-Name': client.clientId,
+                  'X-Youtube-Client-Version': client.clientVersion,
+                  'Origin': 'https://www.youtube.com',
+                  if (vd != null && vd.isNotEmpty) 'X-Goog-Visitor-Id': vd,
+                  if (cookies != null && cookies.isNotEmpty) 'Cookie': cookies,
+                },
+                body: jsonEncode({
+                  'videoId': videoId,
+                  'contentCheckOk': true,
+                  'racyCheckOk': true,
+                  'context': {
+                    'client': {
+                      'clientName': client.clientName,
+                      'clientVersion': client.clientVersion,
+                      'deviceMake': client.deviceMake,
+                      'deviceModel': client.deviceModel,
+                      'userAgent': client.userAgent,
+                      'osName': client.osName,
+                      'osVersion': client.osVersion,
+                      'hl': 'es',
+                      if (vd != null && vd.isNotEmpty) 'visitorData': vd,
+                    },
+                  },
+                }),
+              )
+              .timeout(const Duration(seconds: 25));
+
+          if (response.statusCode != 200) {
+            lastError =
+                'YouTube respondió HTTP ${response.statusCode} (${client.clientName}).';
+            continue;
+          }
+
+          final json = jsonDecode(response.body) as Map<String, dynamic>;
+          final playability = json['playabilityStatus'] as Map<String, dynamic>?;
+          final status = playability?['status'] as String?;
+          final streamingData = json['streamingData'] as Map<String, dynamic>?;
+          final adaptive = (streamingData?['adaptiveFormats'] as List?) ?? const [];
+          final formats = (streamingData?['formats'] as List?) ?? const [];
+
+          if (status == 'OK' && (adaptive.isNotEmpty || formats.isNotEmpty)) {
+            final res = _PlayerResult(client: client, json: json);
+            _playerCache[videoId] = (result: res, fetchedAt: DateTime.now());
+            return res;
+          }
+
+          final reason = (playability?['reason'] as String?)?.trim() ?? '';
+          if (status == 'LOGIN_REQUIRED' ||
+              reason.toLowerCase().contains('bot')) {
+            hitBotCheck = true;
+          }
+          lastError = reason.isNotEmpty
+              ? reason
+              : 'Video no disponible con ${client.clientName} (estado: ${status ?? 'desconocido'}).';
+        } on TimeoutException {
+          lastError = 'Tiempo de espera agotado al consultar YouTube.';
+        } catch (e) {
+          lastError = 'Error al consultar YouTube: $e';
+        }
+      }
+
+      if (!hitBotCheck) break;
+      _cachedVisitorData = null;
+      _cachedCookies = null;
+    }
+
+    if (hitBotCheck) {
+      throw Exception(
+        'YouTube pidió verificación de red en esta conexión ("Sign in to confirm you\'re not a bot"). '
+        'Prueba cambiar entre Wi-Fi y datos móviles (o desactivar VPN) e inténtalo de nuevo.',
+      );
     }
 
     throw Exception(lastError ?? 'No se pudo obtener el video de YouTube.');
